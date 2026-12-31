@@ -1,0 +1,11 @@
+{
+  "name": "hedonfit-dashboard",
+  "private": true,
+  "scripts": { "dev": "next dev", "build": "next build" },
+  "dependencies": {
+    "livekit-client": "^2.0.0",
+    "next": "14.2.15",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

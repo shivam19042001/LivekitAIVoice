@@ -1,0 +1,1 @@
+Hello {{client_name}}, this is Preshita from Hedonfit. I am calling to fix the time of your appointment today.

@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OutboundAI — Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0d; --card:#161616; --border:#252525;
+  --accent:#00ff88; --accent2:#00ccff; --danger:#ff4d4d; --warn:#ffaa00;
+  --muted:#5a5a5a; --text:#e0e0e0; --text2:#aaa;
+  --mono:'Courier New',monospace; --sans:'Segoe UI',system-ui,sans-serif; --r:8px;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;line-height:1.5;font-size:14px}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--border);background:#111}
+header h1{font-size:18px;color:var(--accent);font-family:var(--mono);letter-spacing:.5px}
+header span{color:var(--muted);font-size:12px}
+nav{display:flex;gap:4px;padding:10px 24px;overflow-x:auto;border-bottom:1px solid var(--border);background:#111;position:sticky;top:0;z-index:10}
+nav button{background:transparent;border:1px solid transparent;color:var(--text2);padding:7px 12px;border-radius:var(--r);cursor:pointer;white-space:nowrap;font-size:13px;font-family:var(--sans)}
+nav button:hover{color:var(--text);background:var(--card)}
+nav button.active{color:var(--accent);border-color:var(--accent);background:rgba(0,255,136,.07)}
+main{max-width:1200px;margin:0 auto;padding:24px}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:18px}
+.card h2{font-size:15px;margin-bottom:12px;color:var(--accent2)}
+.card h3{font-size:13px;margin:14px 0 8px;color:var(--text2);text-transform:uppercase;letter-spacing:.6px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.kpi .v{font-size:28px;font-weight:700;color:var(--accent);font-family:var(--mono)}
+.kpi .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+label{display:block;font-size:12px;color:var(--text2);margin:10px 0 4px}
+input,select,textarea{width:100%;background:#0f0f0f;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 10px;font-family:var(--sans);font-size:13px}
+input[type=checkbox]{width:auto;margin-right:6px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+textarea{font-family:var(--mono);min-height:110px;resize:vertical}
+textarea.big{min-height:420px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1;min-width:160px}
+.cb{display:flex;align-items:center;margin:10px 0;font-size:13px;color:var(--text2)}
+.cb label{margin:0;display:inline}
+button.btn{background:var(--accent);color:#000;border:none;padding:9px 16px;border-radius:6px;font-weight:600;cursor:pointer;margin-top:14px;font-size:13px}
+button.btn:hover{filter:brightness(1.1)}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+button.sec{background:transparent;color:var(--text);border:1px solid var(--border)}
+button.dng{background:var(--danger);color:#fff}
+button.sm{padding:4px 9px;margin:0 2px;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
+tr.click{cursor:pointer}
+tr.click:hover{background:#1c1c1c}
+.empty{color:var(--muted);padding:18px;text-align:center}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:#222;color:var(--text2)}
+.badge.booked,.badge.active,.badge.info,.badge.ok{background:rgba(0,255,136,.15);color:var(--accent)}
+.badge.not_interested,.badge.error,.badge.cancelled{background:rgba(255,77,77,.15);color:var(--danger)}
+.badge.voicemail,.badge.warning,.badge.paused,.badge.callback_requested{background:rgba(255,170,0,.15);color:var(--warn)}
+.badge.no_answer,.badge.wrong_number,.badge.completed{background:#2a2a2a;color:var(--text2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:#0f0f0f;border:1px solid var(--border);padding:4px 10px;border-radius:14px;font-size:12px;color:var(--text2)}
+.chip b{color:var(--text)}
+.chip.on{border-color:var(--accent)}
+.charts{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.chartbox{position:relative;height:260px}
+.progress{height:8px;background:#222;border-radius:4px;overflow:hidden;margin-top:12px}
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.err{color:var(--danger);font-size:12px;margin-top:8px;display:none}
+.hint{color:var(--muted);font-size:12px;margin-top:4px}
+.pw{position:relative}
+.pw button{position:absolute;right:6px;top:4px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px}
+.cfg{display:inline-block;font-size:10px;margin-left:6px;color:var(--accent)}
+#toast{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:100}
+.t{background:#1d1d1d;border:1px solid var(--accent);color:var(--text);padding:10px 14px;border-radius:var(--r);font-size:13px;box-shadow:0 4px 14px #000}
+.t.err{border-color:var(--danger);display:block;margin:0}
+.logline{font-family:var(--mono);font-size:12px;padding:3px 0;border-bottom:1px solid #1c1c1c}
+.logline .ts{color:var(--muted)}
+.logline .src{color:var(--accent2)}
+.pager{display:flex;gap:10px;align-items:center;margin-top:12px}
+pre.cost{font-family:var(--mono);font-size:12px;white-space:pre-wrap}
+ol.steps{margin-left:20px;line-height:1.9}
+</style>
+</head>
+<body>
+<header><h1>▸ OutboundAI</h1><span>Gemini Live · Vobiz SIP · Supabase</span></header>
+
+<nav id="nav">
+  <button data-tab="stats" class="active">📊 Stats</button>
+  <button data-tab="single">📞 Single Call</button>
+  <button data-tab="batch">📋 Batch Call</button>
+  <button data-tab="campaigns">🚀 Campaigns</button>
+  <button data-tab="agents">🤖 Agents</button>
+  <button data-tab="prompt">✏️ AI Prompt</button>
+  <button data-tab="appts">📅 Appointments</button>
+  <button data-tab="calls">📝 Call Logs</button>
+  <button data-tab="crm">👥 CRM</button>
+  <button data-tab="settings">⚙️ Settings</button>
+  <button data-tab="logs">📋 Logs</button>
+  <button data-tab="setup">🔧 Setup</button>
+</nav>
+
+<main>
+
+<!-- ───────── STATS ───────── -->
+<section class="panel active" id="p-stats">
+  <div class="grid kpis" style="margin-bottom:18px">
+    <div class="kpi"><div class="v" id="k-total">–</div><div class="l">Total Calls</div></div>
+    <div class="kpi"><div class="v" id="k-booked">–</div><div class="l">Booked</div></div>
+    <div class="kpi"><div class="v" id="k-ni">–</div><div class="l">Not Interested</div></div>
+    <div class="kpi"><div class="v" id="k-rate">–</div><div class="l">Booking Rate</div></div>
+    <div class="kpi"><div class="v" id="k-dur">–</div><div class="l">Avg Duration</div></div>
+  </div>
+  <div class="card"><h2>Live Config</h2><div class="chips" id="live-config"></div></div>
+  <div class="grid charts">
+    <div class="card"><h2>Outcomes</h2><div class="chartbox"><canvas id="ch-outcomes"></canvas></div></div>
+    <div class="card"><h2>Calls — last 14 days</h2><div class="chartbox"><canvas id="ch-timeline"></canvas></div></div>
+    <div class="card"><h2>Avg duration by outcome (s)</h2><div class="chartbox"><canvas id="ch-duration"></canvas></div></div>
+  </div>
+</section>
+
+<!-- ───────── SINGLE CALL ───────── -->
+<section class="panel" id="p-single">
+  <div class="card">
+    <h2>Place a single call</h2>
+    <form id="call-form">
+      <div class="row">
+        <div><label>Phone (E.164)</label><input id="f-phone" placeholder="+919876543210" required /></div>
+        <div><label>Lead name</label><input id="f-lead" placeholder="Rahul" /></div>
+      </div>
+      <div class="row">
+        <div><label>Business name</label><input id="f-biz" placeholder="Acme Clinic" /></div>
+        <div><label>Service type</label><input id="f-service" placeholder="dental checkup" /></div>
+      </div>
+      <label>Agent profile</label>
+      <select id="f-agent-profile"><option value="">— default settings —</option></select>
+      <div class="cb"><input type="checkbox" id="f-custom-toggle" /><label for="f-custom-toggle">Use custom prompt for this call</label></div>
+      <textarea id="f-prompt" style="display:none" placeholder="Custom system prompt. Placeholders: {lead_name} {business_name} {service_type}"></textarea>
+      <button class="btn" type="submit" id="f-submit">📞 Call now</button>
+      <div class="err" id="f-err"></div>
+    </form>
+  </div>
+</section>
+
+<!-- ───────── BATCH ───────── -->
+<section class="panel" id="p-batch">
+  <div class="card">
+    <h2>Batch call from CSV</h2>
+    <p class="hint">CSV header: <code>phone,lead_name,business_name,service_type</code> (only phone is required)</p>
+    <label>Agent profile</label>
+    <select id="bc-agent-profile"><option value="">— default settings —</option></select>
+    <div class="row">
+      <div><label>CSV file</label><input type="file" id="bc-file" accept=".csv,text/csv" /></div>
+      <div><label>Delay between calls (s)</label><input type="number" id="bc-delay" value="3" min="0" /></div>
+    </div>
+    <button class="btn sec" id="bc-parse" type="button">Parse CSV</button>
+    <div id="bc-preview" style="margin-top:14px"></div>
+    <button class="btn" id="bc-start" type="button" disabled>🚀 Start batch</button>
+    <div class="progress"><div id="bc-bar"></div></div>
+    <div class="hint" id="bc-status"></div>
+    <div class="err" id="bc-err"></div>
+  </div>
+</section>
+
+<!-- ───────── CAMPAIGNS ───────── -->
+<section class="panel" id="p-campaigns">
+  <div class="card">
+    <h2>Create campaign</h2>
+    <div class="row">
+      <div><label>Name</label><input id="camp-name" placeholder="April follow-ups" /></div>
+      <div><label>Schedule</label>
+        <select id="camp-type"><option value="once">Run once (now)</option><option value="daily">Daily</option><option value="weekdays">Weekdays (Mon–Fri)</option></select></div>
+      <div><label>Time (server time)</label><input type="time" id="camp-time" value="09:00" /></div>
+      <div><label>Delay (s)</label><input type="number" id="camp-delay" value="3" min="0" /></div>
+    </div>
+    <label>Agent profile</label>
+    <select id="camp-agent-profile"><option value="">— default settings —</option></select>
+    <div class="cb"><input type="checkbox" id="camp-custom-toggle" /><label for="camp-custom-toggle">Custom prompt for this campaign</label></div>
+    <textarea id="camp-prompt" style="display:none" placeholder="Custom system prompt"></textarea>
+    <label>Contacts CSV</label>
+    <input type="file" id="camp-file" accept=".csv,text/csv" />
+    <button class="btn sec" id="camp-parse" type="button">Parse CSV</button>
+    <div id="camp-preview" style="margin-top:12px"></div>
+    <button class="btn" id="camp-create" type="button">🚀 Create campaign</button>
+    <div class="err" id="camp-err"></div>
+  </div>
+  <div class="card"><h2>Campaigns</h2><div id="camp-list"></div></div>
+</section>
+
+<!-- ───────── AGENTS ───────── -->
+<section class="panel" id="p-agents">
+  <div class="card">
+    <h2 id="ag-title">Create agent profile</h2>
+    <input type="hidden" id="ag-id" />
+    <div class="row">
+      <div><label>Profile name</label><input id="ag-name" placeholder="Priya — dental" /></div>
+      <div><label>Voice</label><select id="ag-voice" class="voice-select"></select></div>
+      <div><label>Model</label>
+        <select id="ag-model">
+          <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview ⭐</option>
+          <option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview-12-2025</option>
+        </select></div>
+    </div>
+    <label>Enabled tools (comma separated — empty = all)</label>
+    <input id="ag-tools" placeholder="check_availability, book_appointment, end_call" />
+    <div class="hint">Tools: check_availability, book_appointment, end_call, transfer_to_human, send_sms_confirmation, lookup_contact, remember_details, book_calcom, cancel_calcom</div>
+    <label>System prompt (blank = global prompt)</label>
+    <textarea id="ag-prompt"></textarea>
+    <div class="cb"><input type="checkbox" id="ag-default" /><label for="ag-default">Make default profile</label></div>
+    <button class="btn" onclick="saveAgentProfile()">💾 Save profile</button>
+    <button class="btn sec" onclick="resetAgentForm()">Reset</button>
+    <div class="err" id="ag-err"></div>
+  </div>
+  <div class="card"><h2>Profiles</h2><div id="ag-list"></div></div>
+</section>
+
+<!-- ───────── PROMPT ───────── -->
+<section class="panel" id="p-prompt">
+  <div class="card">
+    <h2>Global system prompt <span class="badge" id="pr-state"></span></h2>
+    <p class="hint">Placeholders: {lead_name} {business_name} {service_type}</p>
+    <textarea id="pr-text" class="big"></textarea>
+    <div class="hint"><span id="pr-count">0</span> characters</div>
+    <button class="btn" onclick="savePrompt()">💾 Save</button>
+    <button class="btn sec" onclick="resetPrompt()">↺ Reset to default</button>
+  </div>
+</section>
+
+<!-- ───────── APPOINTMENTS ───────── -->
+<section class="panel" id="p-appts">
+  <div class="card">
+    <h2>Appointments</h2>
+    <div class="row" style="align-items:end">
+      <div><label>Filter by date</label><input type="date" id="ap-date" /></div>
+      <div><button class="btn sec" onclick="$('ap-date').value='';loadAppointments()">Clear</button></div>
+    </div>
+    <div id="ap-list" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<!-- ───────── CALL LOGS ───────── -->
+<section class="panel" id="p-calls">
+  <div class="card">
+    <h2>Call logs</h2>
+    <div id="calls-list"></div>
+    <div class="pager">
+      <button class="btn sec sm" id="calls-prev">← Prev</button>
+      <span id="calls-page">Page 1</span>
+      <button class="btn sec sm" id="calls-next">Next →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ───────── CRM ───────── -->
+<section class="panel" id="p-crm">
+  <div class="card"><h2>Contacts</h2><div id="crm-list"></div></div>
+  <div class="card" id="crm-detail" style="display:none"><h2 id="crm-detail-title"></h2><div id="crm-detail-body"></div></div>
+</section>
+
+<!-- ───────── SETTINGS ───────── -->
+<section class="panel" id="p-settings">
+  <div class="card" data-group="livekit"><h2>LiveKit</h2>
+    <label>URL <span class="cfg" data-cfg="LIVEKIT_URL"></span></label><input data-key="LIVEKIT_URL" placeholder="wss://your-project.livekit.cloud" />
+    <label>API Key <span class="cfg" data-cfg="LIVEKIT_API_KEY"></span></label><div class="pw"><input type="password" data-key="LIVEKIT_API_KEY" /><button type="button" class="eye">👁</button></div>
+    <label>API Secret <span class="cfg" data-cfg="LIVEKIT_API_SECRET"></span></label><div class="pw"><input type="password" data-key="LIVEKIT_API_SECRET" /><button type="button" class="eye">👁</button></div>
+    <button class="btn" onclick="saveGroup('livekit')">💾 Save</button>
+  </div>
+  <div class="card" data-group="gemini"><h2>Google Gemini</h2>
+    <label>API Key <span class="cfg" data-cfg="GOOGLE_API_KEY"></span></label><div class="pw"><input type="password" data-key="GOOGLE_API_KEY" /><button type="button" class="eye">👁</button></div>
+    <div class="row">
+      <div><label>Model</label>
+        <select data-key="GEMINI_MODEL">
+          <option value="gemini-3.1-flash-live-preview">gemini-3.1-flash-live-preview ⭐</option>
+          <option value="gemini-2.5-flash-native-audio-preview-12-2025">gemini-2.5-flash-native-audio-preview-12-2025</option>
+        </select></div>
+      <div><label>Voice</label><select data-key="GEMINI_TTS_VOICE" class="voice-select"></select></div>
+      <div><label>Mode</label>
+        <select data-key="USE_GEMINI_REALTIME"><option value="true">Gemini Live realtime</option><option value="false">Pipeline (Deepgram + Gemini + TTS)</option></select></div>
+    </div>
+    <label>Deepgram API Key (pipeline mode only) <span class="cfg" data-cfg="DEEPGRAM_API_KEY"></span></label><div class="pw"><input type="password" data-key="DEEPGRAM_API_KEY" /><button type="button" class="eye">👁</button></div>
+    <div class="hint">Model/voice changes apply to new workers after redeploy; per-call overrides come from Agent Profiles.</div>
+    <button class="btn" onclick="saveGroup('gemini')">💾 Save</button>
+  </div>
+  <div class="card" data-group="vobiz"><h2>Vobiz SIP</h2>
+    <div class="row">
+      <div><label>SIP domain <span class="cfg" data-cfg="VOBIZ_SIP_DOMAIN"></span></label><input data-key="VOBIZ_SIP_DOMAIN" placeholder="xxxx.sip.vobiz.ai" /></div>
+      <div><label>Username <span class="cfg" data-cfg="VOBIZ_USERNAME"></span></label><input data-key="VOBIZ_USERNAME" /></div>
+    </div>
+    <div class="row">
+      <div><label>Password <span class="cfg" data-cfg="VOBIZ_PASSWORD"></span></label><div class="pw"><input type="password" data-key="VOBIZ_PASSWORD" /><button type="button" class="eye">👁</button></div></div>
+      <div><label>Outbound number <span class="cfg" data-cfg="VOBIZ_OUTBOUND_NUMBER"></span></label><input data-key="VOBIZ_OUTBOUND_NUMBER" placeholder="+919876543210" /></div>
+    </div>
+    <div class="row">
+      <div><label>Trunk ID <span class="cfg" data-cfg="OUTBOUND_TRUNK_ID"></span></label><input data-key="OUTBOUND_TRUNK_ID" placeholder="ST_xxxxxxxx" /></div>
+      <div><label>Default transfer number <span class="cfg" data-cfg="DEFAULT_TRANSFER_NUMBER"></span></label><input data-key="DEFAULT_TRANSFER_NUMBER" placeholder="+919876543210" /></div>
+    </div>
+    <button class="btn" onclick="saveGroup('vobiz')">💾 Save</button>
+    <button class="btn sec" onclick="createSIPTrunk()">⚡ Create SIP Trunk in LiveKit</button>
+  </div>
+  <div class="card" data-group="twilio"><h2>Twilio SMS</h2>
+    <div class="row">
+      <div><label>Account SID <span class="cfg" data-cfg="TWILIO_ACCOUNT_SID"></span></label><input data-key="TWILIO_ACCOUNT_SID" /></div>
+      <div><label>From number <span class="cfg" data-cfg="TWILIO_FROM_NUMBER"></span></label><input data-key="TWILIO_FROM_NUMBER" /></div>
+    </div>
+    <label>Auth token <span class="cfg" data-cfg="TWILIO_AUTH_TOKEN"></span></label><div class="pw"><input type="password" data-key="TWILIO_AUTH_TOKEN" /><button type="button" class="eye">👁</button></div>
+    <button class="btn" onclick="saveGroup('twilio')">💾 Save</button>
+  </div>
+  <div class="card" data-group="s3"><h2>S3 Recordings</h2>
+    <div class="row">
+      <div><label>Access key ID <span class="cfg" data-cfg="S3_ACCESS_KEY_ID"></span></label><input data-key="S3_ACCESS_KEY_ID" /></div>
+      <div><label>Bucket <span class="cfg" data-cfg="S3_BUCKET"></span></label><input data-key="S3_BUCKET" placeholder="call-recordings" /></div>
+    </div>
+    <label>Secret access key <span class="cfg" data-cfg="S3_SECRET_ACCESS_KEY"></span></label><div class="pw"><input type="password" data-key="S3_SECRET_ACCESS_KEY" /><button type="button" class="eye">👁</button></div>
+    <div class="row">
+      <div><label>Endpoint URL <span class="cfg" data-cfg="S3_ENDPOINT_URL"></span></label><input data-key="S3_ENDPOINT_URL" /></div>
+      <div><label>Region <span class="cfg" data-cfg="S3_REGION"></span></label><input data-key="S3_REGION" placeholder="ap-northeast-1" /></div>
+    </div>
+    <button class="btn" onclick="saveGroup('s3')">💾 Save</button>
+  </div>
+  <div class="card" data-group="calcom"><h2>Cal.com</h2>
+    <label>API key <span class="cfg" data-cfg="CALCOM_API_KEY"></span></label><div class="pw"><input type="password" data-key="CALCOM_API_KEY" /><button type="button" class="eye">👁</button></div>
+    <div class="row">
+      <div><label>Event type ID <span class="cfg" data-cfg="CALCOM_EVENT_TYPE_ID"></span></label><input data-key="CALCOM_EVENT_TYPE_ID" /></div>
+      <div><label>Timezone <span class="cfg" data-cfg="CALCOM_TIMEZONE"></span></label><input data-key="CALCOM_TIMEZONE" placeholder="Asia/Kolkata" /></div>
+    </div>
+    <button class="btn" onclick="saveGroup('calcom')">💾 Save</button>
+  </div>
+  <div class="card"><h2>Tool toggles</h2>
+    <p class="hint">Unchecked tools are hidden from the agent. All checked (or none) = all tools enabled.</p>
+    <div id="tool-toggles"></div>
+    <button class="btn" onclick="saveToolToggles()">💾 Save toggles</button>
+  </div>
+</section>
+
+<!-- ───────── LOGS ───────── -->
+<section class="panel" id="p-logs">
+  <div class="card">
+    <h2>Live logs</h2>
+    <div class="row" style="align-items:end">
+      <div><label>Level</label><select id="lg-level"><option value="">all</option><option>info</option><option>warning</option><option>error</option></select></div>
+      <div><label>Source</label><select id="lg-source"><option value="">all</option><option>agent</option><option>server</option></select></div>
+      <div><button class="btn sec" id="lg-pause">⏸ Pause</button> <button class="btn dng" id="lg-clear">🗑 Clear</button></div>
+    </div>
+    <div id="lg-list" style="margin-top:12px;max-height:600px;overflow:auto"></div>
+  </div>
+</section>
+
+<!-- ───────── SETUP ───────── -->
+<section class="panel" id="p-setup">
+  <div class="card"><h2>Quick start</h2>
+    <ol class="steps">
+      <li>Supabase → SQL Editor → run <code>supabase_schema.sql</code></li>
+      <li>⚙️ Settings → LiveKit URL / key / secret → Save</li>
+      <li>⚙️ Settings → Gemini API key, model, voice → Save</li>
+      <li>⚙️ Settings → Vobiz SIP details → Save → <b>⚡ Create SIP Trunk in LiveKit</b></li>
+      <li>✏️ AI Prompt → customise for your business → Save</li>
+      <li>🤖 Agents → create at least one profile</li>
+      <li>📞 Single Call → test with your own number</li>
+      <li>You should hear the AI within 5–10 s of pickup ✅</li>
+    </ol>
+  </div>
+  <div class="card"><h2>Cost per minute</h2>
+<pre class="cost">Vobiz SIP        ₹1.00/min
+LiveKit Cloud    ₹0.17/min   (free tier 100k participant-min/mo)
+Gemini Live      ₹0.03/min
+Deepgram STT     ₹0.58/min   (pipeline mode only)
+───────────────────────────
+Total (realtime) ≈ ₹1.20/min  → 2-min call ≈ ₹2.40</pre>
+  </div>
+</section>
+
+</main>
+<div id="toast"></div>
+
+<script>
+// ═════════ Core utilities ═════════
+const $ = id => document.getElementById(id);
+const api = (path, opts) => fetch(path, opts).then(r => r.json());
+const apiPost = (path, body) => fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+const apiDel  = path => fetch(path, {method:'DELETE'});
+const apiSend = (method, path, body) => fetch(path, {method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function jsq(s){ return esc(String(s ?? '').replace(/\\/g,'\\\\').replace(/'/g,"\\'")); }
+function toast(msg, type='ok'){
+  const t = document.createElement('div');
+  t.className = 't' + (type === 'err' ? ' err' : '');
+  t.style.borderColor = type === 'err' ? 'var(--danger)' : 'var(--accent)';
+  t.textContent = msg;
+  $('toast').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+function showErr(id, msg){
+  const e = $(id); if(!e) return;
+  e.textContent = msg; e.style.display = msg ? 'block' : 'none';
+}
+async function errText(r){
+  try { const j = await r.json(); return j.detail || JSON.stringify(j); } catch { return 'HTTP ' + r.status; }
+}
+const TABS = ['stats','single','batch','campaigns','agents','prompt','appts','calls','crm','settings','logs','setup'];
+function switchTab(name){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  TABS.forEach(t => $('p-'+t).classList.toggle('active', t === name));
+  if(name==='stats'){ loadStats(); loadLiveConfig(); }
+  if(name==='campaigns') loadCampaigns();
+  if(name==='agents') loadAgentProfiles();
+  if(name==='prompt') loadPrompt();
+  if(name==='appts') loadAppointments();
+  if(name==='calls') loadCalls(callsPage);
+  if(name==='crm') loadCRM();
+  if(name==='settings') loadSettings();
+  if(name==='logs') loadLogs();
+}
+$('nav').addEventListener('click', e => { const b = e.target.closest('button'); if(b) switchTab(b.dataset.tab); });
+
+// ═════════ Voice options (shared) ═════════
+const VOICES_HTML = `
+<optgroup label="Female voices">
+  <option value="Aoede">Aoede — warm, expressive ⭐</option>
+  <option value="Achernar">Achernar — soft & clear</option>
+  <option value="Autonoe">Autonoe — natural female</option>
+  <option value="Callirrhoe">Callirrhoe — gentle female</option>
+  <option value="Despina">Despina — bright female</option>
+  <option value="Erinome">Erinome — smooth female</option>
+  <option value="Gacrux">Gacrux — rich female</option>
+  <option value="Kore">Kore — soft, calm</option>
+  <option value="Laomedeia">Laomedeia — light female</option>
+  <option value="Leda">Leda — clear female</option>
+  <option value="Pulcherrima">Pulcherrima — warm female</option>
+  <option value="Sulafat">Sulafat — smooth female</option>
+  <option value="Vindemiatrix">Vindemiatrix — professional female</option>
+  <option value="Zephyr">Zephyr — airy female</option>
+</optgroup>
+<optgroup label="Male voices">
+  <option value="Achird">Achird — clear male</option>
+  <option value="Algenib">Algenib — strong male</option>
+  <option value="Algieba">Algieba — rich male</option>
+  <option value="Alnilam">Alnilam — deep male</option>
+  <option value="Charon">Charon — calm, deep</option>
+  <option value="Enceladus">Enceladus — expressive male</option>
+  <option value="Fenrir">Fenrir — confident male</option>
+  <option value="Iapetus">Iapetus — steady male</option>
+  <option value="Orus">Orus — warm male</option>
+  <option value="Perseus">Perseus — clear male</option>
+  <option value="Puck">Puck — bright, energetic</option>
+  <option value="Rasalgethi">Rasalgethi — bold male</option>
+  <option value="Sadachbia">Sadachbia — natural male</option>
+  <option value="Sadaltager">Sadaltager — smooth male</option>
+  <option value="Schedar">Schedar — professional male</option>
+  <option value="Umbriel">Umbriel — deep, calm</option>
+  <option value="Zubenelgenubi">Zubenelgenubi — resonant male</option>
+</optgroup>`;
+document.querySelectorAll('.voice-select').forEach(s => s.innerHTML = VOICES_HTML);
+
+const TOOL_NAMES = ['check_availability','book_appointment','end_call','transfer_to_human','send_sms_confirmation','lookup_contact','remember_details','book_calcom','cancel_calcom'];
+
+// ═════════ CSV ═════════
+function parseCSV(text){
+  const rows = []; let row = [], cur = '', q = false;
+  for(let i=0;i<text.length;i++){
+    const c = text[i];
+    if(q){
+      if(c === '"'){ if(text[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if(c === '"') q = true;
+    else if(c === ','){ row.push(cur); cur = ''; }
+    else if(c === '\n' || c === '\r'){
+      if(c === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); cur = '';
+      if(row.some(x => x.trim() !== '')) rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur); if(row.some(x => x.trim() !== '')) rows.push(row);
+  if(!rows.length) return [];
+  const head = rows[0].map(h => h.trim().toLowerCase());
+  const hasHeader = head.includes('phone');
+  const idx = k => head.indexOf(k);
+  return (hasHeader ? rows.slice(1) : rows).map(r => {
+    const g = (k, pos) => (hasHeader ? (idx(k) >= 0 ? r[idx(k)] : '') : r[pos]) || '';
+    return {
+      phone: g('phone',0).trim(),
+      lead_name: g('lead_name',1).trim() || 'there',
+      business_name: g('business_name',2).trim() || 'our company',
+      service_type: g('service_type',3).trim() || 'our service',
+    };
+  }).filter(c => c.phone);
+}
+function contactTable(contacts){
+  if(!contacts.length) return '<div class="empty">No valid contacts found</div>';
+  return `<div class="hint">${contacts.length} contacts</div><table><tr><th>Phone</th><th>Lead</th><th>Business</th><th>Service</th></tr>` +
+    contacts.slice(0,10).map(c => `<tr><td>${esc(c.phone)}</td><td>${esc(c.lead_name)}</td><td>${esc(c.business_name)}</td><td>${esc(c.service_type)}</td></tr>`).join('') +
+    (contacts.length > 10 ? `<tr><td colspan="4" class="hint">… and ${contacts.length-10} more</td></tr>` : '') + '</table>';
+}
+async function readCSV(fileInputId){
+  const f = $(fileInputId).files[0];
+  if(!f) throw new Error('Choose a CSV file first');
+  return parseCSV(await f.text());
+}
+
+// ═════════ Stats + Charts ═════════
+const _charts = {};
+function _mkChart(id, type, data, options){
+  if(_charts[id]) _charts[id].destroy();
+  _charts[id] = new Chart($(id), {type, data, options: Object.assign({responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#aaa'}}}}, options||{})});
+}
+const PALETTE = ['#00ff88','#00ccff','#ffaa00','#ff4d4d','#b388ff','#5a5a5a','#ff80ab'];
+function _renderCharts(d){
+  const oKeys = Object.keys(d.outcomes || {});
+  _mkChart('ch-outcomes','doughnut',{labels:oKeys, datasets:[{data:oKeys.map(k=>d.outcomes[k]), backgroundColor:PALETTE, borderColor:'#161616'}]});
+  const axes = {scales:{x:{ticks:{color:'#888'},grid:{color:'#222'}},y:{ticks:{color:'#888'},grid:{color:'#222'},beginAtZero:true}}, plugins:{legend:{display:false}}};
+  _mkChart('ch-timeline','line',{labels:d.timeline.map(t=>t.date.slice(5)), datasets:[{data:d.timeline.map(t=>t.count), borderColor:'#00ff88', backgroundColor:'rgba(0,255,136,.12)', fill:true, tension:.3}]}, axes);
+  const dKeys = Object.keys(d.duration_by_outcome || {});
+  _mkChart('ch-duration','bar',{labels:dKeys, datasets:[{data:dKeys.map(k=>Math.round(d.duration_by_outcome[k])), backgroundColor:'#00ccff'}]}, axes);
+}
+async function loadStats(){
+  try{
+    const d = await api('/api/stats');
+    if(d.detail) throw new Error(d.detail);
+    $('k-total').textContent = d.total_calls;
+    $('k-booked').textContent = d.booked;
+    $('k-ni').textContent = d.not_interested;
+    $('k-rate').textContent = d.booking_rate_percent + '%';
+    $('k-dur').textContent = Math.round(d.avg_duration_seconds) + 's';
+    _renderCharts(d);
+  }catch(e){ /* DB not ready yet */ }
+}
+async function loadLiveConfig(){
+  try{
+    const [s, p] = await Promise.all([api('/api/settings'), api('/api/prompt')]);
+    const chip = (l, v, on) => `<span class="chip ${on?'on':''}"><b>${esc(l)}</b> ${esc(v)}</span>`;
+    const v = k => (s[k] && s[k].value) || '';
+    const c = k => !!(s[k] && s[k].configured);
+    $('live-config').innerHTML = [
+      chip('Model', v('GEMINI_MODEL') || '—', true),
+      chip('Voice', v('GEMINI_TTS_VOICE') || '—', true),
+      chip('LiveKit', c('LIVEKIT_API_KEY') ? 'configured' : 'missing', c('LIVEKIT_API_KEY')),
+      chip('Gemini key', c('GOOGLE_API_KEY') ? 'configured' : 'missing', c('GOOGLE_API_KEY')),
+      chip('SIP trunk', c('OUTBOUND_TRUNK_ID') ? 'ready' : 'missing', c('OUTBOUND_TRUNK_ID')),
+      chip('Twilio', c('TWILIO_AUTH_TOKEN') ? 'on' : 'off', c('TWILIO_AUTH_TOKEN')),
+      chip('Recordings', c('S3_BUCKET') ? 'on' : 'off', c('S3_BUCKET')),
+      chip('Cal.com', c('CALCOM_API_KEY') ? 'on' : 'off', c('CALCOM_API_KEY')),
+      chip('Prompt', p.is_custom ? 'custom' : 'default', true),
+    ].join('');
+  }catch(e){}
+}
+
+// ═════════ Single call ═════════
+$('f-custom-toggle').onchange = e => $('f-prompt').style.display = e.target.checked ? 'block' : 'none';
+$('call-form').addEventListener('submit', async ev => {
+  ev.preventDefault(); showErr('f-err','');
+  const btn = $('f-submit'); btn.disabled = true;
+  try{
+    const body = {
+      phone: $('f-phone').value.trim(),
+      lead_name: $('f-lead').value.trim() || 'there',
+      business_name: $('f-biz').value.trim() || 'our company',
+      service_type: $('f-service').value.trim() || 'our service',
+      agent_profile_id: $('f-agent-profile').value || null,
+      system_prompt: $('f-custom-toggle').checked ? ($('f-prompt').value || null) : null,
+    };
+    const r = await apiPost('/api/call', body);
+    if(!r.ok) throw new Error(await errText(r));
+    toast('Call dispatched to ' + body.phone);
+  }catch(e){ showErr('f-err', e.message); }
+  btn.disabled = false;
+});
+
+// ═════════ Batch call ═════════
+let _batch = [];
+$('bc-parse').onclick = async () => {
+  showErr('bc-err','');
+  try{ _batch = await readCSV('bc-file'); $('bc-preview').innerHTML = contactTable(_batch); $('bc-start').disabled = !_batch.length; }
+  catch(e){ showErr('bc-err', e.message); }
+};
+$('bc-start').onclick = async () => {
+  if(!_batch.length) return;
+  showErr('bc-err','');
+  const delay = Math.max(0, parseInt($('bc-delay').value) || 0) * 1000;
+  const profile = $('bc-agent-profile').value || null;
+  $('bc-start').disabled = true;
+  let ok = 0, fail = 0;
+  for(let i=0;i<_batch.length;i++){
+    const c = _batch[i];
+    $('bc-status').textContent = `Dialing ${i+1}/${_batch.length}: ${c.phone}`;
+    try{
+      const r = await apiPost('/api/call', Object.assign({}, c, {agent_profile_id: profile}));
+      r.ok ? ok++ : fail++;
+    }catch{ fail++; }
+    $('bc-bar').style.width = ((i+1)/_batch.length*100) + '%';
+    if(i < _batch.length-1) await new Promise(r => setTimeout(r, delay));
+  }
+  $('bc-status').textContent = `Done — ${ok} dispatched, ${fail} failed`;
+  toast(`Batch done: ${ok} ok, ${fail} failed`, fail ? 'err' : 'ok');
+  $('bc-start').disabled = false;
+};
+
+// ═════════ Campaigns ═════════
+let _campContacts = [];
+$('camp-custom-toggle').onchange = e => $('camp-prompt').style.display = e.target.checked ? 'block' : 'none';
+$('camp-parse').onclick = async () => {
+  showErr('camp-err','');
+  try{ _campContacts = await readCSV('camp-file'); $('camp-preview').innerHTML = contactTable(_campContacts); }
+  catch(e){ showErr('camp-err', e.message); }
+};
+async function loadCampaigns(){
+  try{
+    const list = await api('/api/campaigns');
+    if(!Array.isArray(list) || !list.length){ $('camp-list').innerHTML = '<div class="empty">No campaigns yet</div>'; return; }
+    $('camp-list').innerHTML = '<table><tr><th>Name</th><th>Schedule</th><th>Status</th><th>Contacts</th><th>Dispatched / Failed</th><th>Last run</th><th></th></tr>' +
+      list.map(c => {
+        let n = 0; try{ n = JSON.parse(c.contacts_json || '[]').length; }catch{}
+        const next = c.status === 'paused' ? 'active' : 'paused';
+        return `<tr><td>${esc(c.name)}</td><td>${esc(c.schedule_type)}${c.schedule_type!=='once' ? ' @ '+esc(c.schedule_time) : ''}</td>
+          <td><span class="badge ${esc(c.status)}">${esc(c.status)}</span></td><td>${n}</td>
+          <td>${c.total_dispatched||0} / ${c.total_failed||0}</td><td>${esc((c.last_run_at||'').slice(0,16).replace('T',' ')) || '—'}</td>
+          <td><button class="btn sm" onclick="runCampaign('${jsq(c.id)}','${jsq(c.name)}')">▶ Run</button>
+          <button class="btn sm sec" onclick="toggleCampaignStatus('${jsq(c.id)}','${next}')">${next==='paused'?'⏸ Pause':'▶ Resume'}</button>
+          <button class="btn sm dng" onclick="deleteCampaign('${jsq(c.id)}','${jsq(c.name)}')">🗑</button></td></tr>`;
+      }).join('') + '</table>';
+  }catch(e){ $('camp-list').innerHTML = '<div class="empty">Could not load campaigns (run supabase_schema.sql?)</div>'; }
+}
+async function createCampaign(){
+  showErr('camp-err','');
+  try{
+    const name = $('camp-name').value.trim();
+    if(!name) throw new Error('Campaign name required');
+    if(!_campContacts.length) throw new Error('Parse a CSV with at least one contact first');
+    const r = await apiPost('/api/campaigns', {
+      name, contacts: _campContacts, schedule_type: $('camp-type').value, schedule_time: $('camp-time').value || '09:00',
+      call_delay_seconds: parseInt($('camp-delay').value) || 3,
+      system_prompt: $('camp-custom-toggle').checked ? ($('camp-prompt').value || null) : null,
+      agent_profile_id: $('camp-agent-profile').value || null,
+    });
+    if(!r.ok) throw new Error(await errText(r));
+    toast('Campaign created'); loadCampaigns();
+  }catch(e){ showErr('camp-err', e.message); }
+}
+$('camp-create').onclick = createCampaign;
+window.runCampaign = async (id, name) => {
+  if(!confirm(`Run campaign "${name}" now?`)) return;
+  const r = await apiPost(`/api/campaigns/${id}/run`, {});
+  r.ok ? toast('Campaign dispatching') : toast(await errText(r), 'err');
+  setTimeout(loadCampaigns, 1500);
+};
+window.toggleCampaignStatus = async (id, newStatus) => {
+  const r = await apiSend('PATCH', `/api/campaigns/${id}/status`, {status:newStatus});
+  r.ok ? toast('Campaign ' + newStatus) : toast(await errText(r), 'err');
+  loadCampaigns();
+};
+window.deleteCampaign = async (id, name) => {
+  if(!confirm(`Delete campaign "${name}"?`)) return;
+  const r = await apiDel(`/api/campaigns/${id}`);
+  r.ok ? toast('Deleted') : toast(await errText(r), 'err');
+  loadCampaigns();
+};
+
+// ═════════ Agent profiles ═════════
+async function loadAgentProfiles(){
+  let profiles = [];
+  try{ const raw = await api('/api/agent-profiles'); profiles = Array.isArray(raw) ? raw : []; }catch{ profiles = []; }
+  const def = profiles.find(p => p.is_default);
+  ['f-agent-profile','bc-agent-profile','camp-agent-profile'].forEach(id => {
+    const sel = $(id); if(!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">— default settings —</option>' +
+      profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}${p.is_default?' ★':''} (${esc(p.voice)})</option>`).join('');
+    sel.value = cur || (def ? def.id : '');
+  });
+  $('ag-list').innerHTML = !profiles.length ? '<div class="empty">No profiles yet</div>' :
+    '<table><tr><th>Name</th><th>Voice</th><th>Model</th><th>Tools</th><th></th></tr>' + profiles.map(p => {
+      let t = []; try{ t = JSON.parse(p.enabled_tools || '[]'); }catch{}
+      return `<tr><td>${esc(p.name)} ${p.is_default?'<span class="badge active">default</span>':''}</td><td>${esc(p.voice)}</td><td>${esc(p.model)}</td>
+        <td>${t.length ? t.length + ' selected' : 'all'}</td>
+        <td><button class="btn sm sec" onclick="editAgentProfile('${jsq(p.id)}')">Edit</button>
+        <button class="btn sm sec" onclick="setDefaultAgentProfile('${jsq(p.id)}','${jsq(p.name)}')">★ Default</button>
+        <button class="btn sm dng" onclick="deleteAgentProfile('${jsq(p.id)}','${jsq(p.name)}')">Delete</button></td></tr>`;
+    }).join('') + '</table>';
+}
+window.saveAgentProfile = async () => {
+  showErr('ag-err','');
+  try{
+    const name = $('ag-name').value.trim();
+    if(!name) throw new Error('Profile name required');
+    const tools = $('ag-tools').value.split(',').map(s => s.trim()).filter(Boolean);
+    const body = {name, voice:$('ag-voice').value, model:$('ag-model').value, system_prompt:$('ag-prompt').value || null,
+                  enabled_tools: JSON.stringify(tools), is_default: $('ag-default').checked};
+    const id = $('ag-id').value;
+    const r = id ? await apiSend('PUT', `/api/agent-profiles/${id}`, body) : await apiPost('/api/agent-profiles', body);
+    if(!r.ok) throw new Error(await errText(r));
+    toast('Profile saved'); resetAgentForm(); loadAgentProfiles();
+  }catch(e){ showErr('ag-err', e.message); }
+};
+window.editAgentProfile = async id => {
+  const p = await api('/api/agent-profiles/' + id);
+  if(p.detail){ toast(p.detail, 'err'); return; }
+  $('ag-id').value = p.id; $('ag-name').value = p.name; $('ag-voice').value = p.voice; $('ag-model').value = p.model;
+  $('ag-prompt').value = p.system_prompt || '';
+  try{ $('ag-tools').value = JSON.parse(p.enabled_tools || '[]').join(', '); }catch{ $('ag-tools').value = ''; }
+  $('ag-default').checked = !!p.is_default;
+  $('ag-title').textContent = 'Edit agent profile';
+  window.scrollTo({top:0, behavior:'smooth'});
+};
+window.deleteAgentProfile = async (id, name) => {
+  if(!confirm(`Delete profile "${name}"?`)) return;
+  const r = await apiDel('/api/agent-profiles/' + id);
+  r.ok ? toast('Deleted') : toast(await errText(r), 'err');
+  loadAgentProfiles();
+};
+window.setDefaultAgentProfile = async (id, name) => {
+  const r = await apiPost(`/api/agent-profiles/${id}/set-default`, {});
+  r.ok ? toast(`"${name}" is now default`) : toast(await errText(r), 'err');
+  loadAgentProfiles();
+};
+window.resetAgentForm = () => {
+  ['ag-id','ag-name','ag-prompt','ag-tools'].forEach(i => $(i).value = '');
+  $('ag-voice').value = 'Aoede'; $('ag-model').selectedIndex = 0; $('ag-default').checked = false;
+  $('ag-title').textContent = 'Create agent profile'; showErr('ag-err','');
+};
+
+// ═════════ Prompt ═════════
+$('pr-text').addEventListener('input', () => $('pr-count').textContent = $('pr-text').value.length);
+async function loadPrompt(){
+  try{
+    const d = await api('/api/prompt');
+    $('pr-text').value = d.prompt; $('pr-count').textContent = d.prompt.length;
+    $('pr-state').textContent = d.is_custom ? 'custom' : 'default';
+    $('pr-state').className = 'badge ' + (d.is_custom ? 'active' : '');
+  }catch(e){ toast('Could not load prompt', 'err'); }
+}
+window.savePrompt = async () => {
+  const r = await apiPost('/api/prompt', {prompt: $('pr-text').value});
+  r.ok ? toast('Prompt saved') : toast(await errText(r), 'err'); loadPrompt();
+};
+window.resetPrompt = async () => {
+  if(!confirm('Reset to the default prompt?')) return;
+  const r = await apiDel('/api/prompt');
+  r.ok ? toast('Reset to default') : toast(await errText(r), 'err'); loadPrompt();
+};
+
+// ═════════ Appointments ═════════
+async function loadAppointments(){
+  try{
+    const d = $('ap-date').value;
+    const list = await api('/api/appointments' + (d ? '?date=' + encodeURIComponent(d) : ''));
+    if(!Array.isArray(list) || !list.length){ $('ap-list').innerHTML = '<div class="empty">No appointments</div>'; return; }
+    $('ap-list').innerHTML = '<table><tr><th>Date</th><th>Time</th><th>Name</th><th>Phone</th><th>Service</th><th>Status</th><th></th></tr>' +
+      list.map(a => `<tr><td>${esc(a.date)}</td><td>${esc(a.time)}</td><td>${esc(a.name)}</td><td>${esc(a.phone)}</td><td>${esc(a.service)}</td>
+        <td><span class="badge ${esc(a.status)}">${esc(a.status)}</span></td>
+        <td>${a.status==='booked' ? `<button class="btn sm dng" onclick="cancelAppointment('${jsq(a.id)}')">Cancel</button>` : ''}</td></tr>`).join('') + '</table>';
+  }catch(e){ $('ap-list').innerHTML = '<div class="empty">Could not load appointments</div>'; }
+}
+$('ap-date').onchange = loadAppointments;
+window.cancelAppointment = async id => {
+  if(!confirm('Cancel this appointment?')) return;
+  const r = await apiDel('/api/appointments/' + id);
+  r.ok ? toast('Cancelled') : toast(await errText(r), 'err'); loadAppointments();
+};
+
+// ═════════ Call logs ═════════
+let callsPage = 1;
+async function loadCalls(page = 1){
+  callsPage = Math.max(1, page);
+  try{
+    const list = await api(`/api/calls?page=${callsPage}&limit=20`);
+    $('calls-page').textContent = 'Page ' + callsPage;
+    if(!Array.isArray(list) || !list.length){ $('calls-list').innerHTML = '<div class="empty">No calls</div>'; return; }
+    $('calls-list').innerHTML = '<table><tr><th>Phone</th><th>Lead</th><th>Outcome</th><th>Duration</th><th>Time</th><th>Rec</th><th>Notes</th></tr>' +
+      list.map(c => `<tr><td>${esc(c.phone_number)}</td><td>${esc(c.lead_name)}</td>
+        <td><span class="badge ${esc(c.outcome)}">${esc(c.outcome)}</span><div class="hint">${esc(c.reason)}</div></td>
+        <td>${c.duration_seconds ?? '—'}s</td><td>${esc((c.timestamp||'').slice(0,16).replace('T',' '))}</td>
+        <td>${c.recording_url ? `<a href="${esc(c.recording_url)}" target="_blank" rel="noopener" style="color:var(--accent2)">▶</a>` : '—'}</td>
+        <td><input id="n-${esc(c.id)}" value="${esc(c.notes)}" placeholder="Add note…" style="width:170px" />
+        <button class="btn sm sec" onclick="saveNotes('${jsq(c.id)}')">💾</button></td></tr>`).join('') + '</table>';
+  }catch(e){ $('calls-list').innerHTML = '<div class="empty">Could not load call logs</div>'; }
+}
+$('calls-prev').onclick = () => { if(callsPage > 1) loadCalls(callsPage - 1); };
+$('calls-next').onclick = () => loadCalls(callsPage + 1);
+window.saveNotes = async callId => {
+  const r = await apiSend('PATCH', `/api/calls/${callId}/notes`, {notes: $('n-' + callId).value});
+  r.ok ? toast('Note saved') : toast(await errText(r), 'err');
+};
+
+// ═════════ CRM ═════════
+async function loadCRM(){
+  try{
+    const {data} = await api('/api/crm');
+    if(!data || !data.length){ $('crm-list').innerHTML = '<div class="empty">No contacts yet</div>'; return; }
+    $('crm-list').innerHTML = '<table><tr><th>Phone</th><th>Name</th><th>Calls</th><th>Booked</th><th>Last call</th><th>Last outcome</th></tr>' +
+      data.map(c => `<tr class="click" onclick="loadContactDetail('${jsq(c.phone_number)}')"><td>${esc(c.phone_number)}</td><td>${esc(c.lead_name)}</td>
+        <td>${c.total_calls}</td><td>${c.booked}</td><td>${esc((c.last_call||'').slice(0,16).replace('T',' '))}</td>
+        <td><span class="badge ${esc(c.last_outcome)}">${esc(c.last_outcome)}</span></td></tr>`).join('') + '</table>';
+  }catch(e){ $('crm-list').innerHTML = '<div class="empty">Could not load contacts</div>'; }
+}
+window.loadContactDetail = async phone => {
+  const {data} = await api('/api/crm/calls?phone=' + encodeURIComponent(phone));
+  $('crm-detail').style.display = 'block';
+  $('crm-detail-title').textContent = 'History — ' + phone;
+  $('crm-detail-body').innerHTML = !data || !data.length ? '<div class="empty">No calls</div>' :
+    '<table><tr><th>Time</th><th>Outcome</th><th>Reason</th><th>Duration</th><th>Notes</th></tr>' +
+    data.map(c => `<tr><td>${esc((c.timestamp||'').slice(0,16).replace('T',' '))}</td><td><span class="badge ${esc(c.outcome)}">${esc(c.outcome)}</span></td>
+      <td>${esc(c.reason)}</td><td>${c.duration_seconds ?? '—'}s</td>
+      <td><input id="n-${esc(c.id)}" value="${esc(c.notes)}" placeholder="Add note…" />
+      <button class="btn sm sec" onclick="saveNotes('${jsq(c.id)}')">💾</button></td></tr>`).join('') + '</table>';
+  $('crm-detail').scrollIntoView({behavior:'smooth'});
+};
+
+// ═════════ Settings ═════════
+const GROUPS = {
+  livekit:['LIVEKIT_URL','LIVEKIT_API_KEY','LIVEKIT_API_SECRET'],
+  gemini:['GOOGLE_API_KEY','GEMINI_MODEL','GEMINI_TTS_VOICE','USE_GEMINI_REALTIME','DEEPGRAM_API_KEY'],
+  vobiz:['VOBIZ_SIP_DOMAIN','VOBIZ_USERNAME','VOBIZ_PASSWORD','VOBIZ_OUTBOUND_NUMBER','OUTBOUND_TRUNK_ID','DEFAULT_TRANSFER_NUMBER'],
+  twilio:['TWILIO_ACCOUNT_SID','TWILIO_AUTH_TOKEN','TWILIO_FROM_NUMBER'],
+  s3:['S3_ACCESS_KEY_ID','S3_SECRET_ACCESS_KEY','S3_ENDPOINT_URL','S3_REGION','S3_BUCKET'],
+  calcom:['CALCOM_API_KEY','CALCOM_EVENT_TYPE_ID','CALCOM_TIMEZONE'],
+};
+document.querySelectorAll('.eye').forEach(b => b.onclick = () => { const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; });
+async function loadSettings(){
+  try{
+    const s = await api('/api/settings');
+    document.querySelectorAll('[data-key]').forEach(el => {
+      const e = s[el.dataset.key]; if(!e) return;
+      if(el.type === 'password'){ el.value = ''; el.placeholder = e.configured ? '•••••••• (configured — leave blank to keep)' : ''; }
+      else if(e.value) el.value = e.value;
+    });
+    document.querySelectorAll('[data-cfg]').forEach(el => { const e = s[el.dataset.cfg]; el.textContent = e && e.configured ? '● configured' : ''; });
+    let enabled = []; try{ enabled = JSON.parse((s.ENABLED_TOOLS && s.ENABLED_TOOLS.value) || '[]'); }catch{}
+    $('tool-toggles').innerHTML = TOOL_NAMES.map(t =>
+      `<div class="cb"><input type="checkbox" class="tool-cb" id="tc-${t}" value="${t}" ${(!enabled.length || enabled.includes(t)) ? 'checked' : ''} /><label for="tc-${t}">${t}</label></div>`).join('');
+  }catch(e){ toast('Could not load settings', 'err'); }
+}
+async function saveGroup(group){
+  const settings = {};
+  GROUPS[group].forEach(k => { const el = document.querySelector(`[data-key="${k}"]`); if(el && el.value) settings[k] = el.value; });
+  const r = await apiPost('/api/settings', {settings});
+  r.ok ? toast('Saved ' + group) : toast(await errText(r), 'err');
+  loadSettings();
+}
+window.createSIPTrunk = async () => {
+  toast('Creating SIP trunk…');
+  const r = await apiPost('/api/setup/trunk', {});
+  if(r.ok){ const d = await r.json(); toast('Trunk created: ' + d.trunk_id); loadSettings(); }
+  else toast(await errText(r), 'err');
+};
+window.saveToolToggles = async () => {
+  const checked = [...document.querySelectorAll('.tool-cb:checked')].map(c => c.value);
+  const val = checked.length === TOOL_NAMES.length ? '[]' : JSON.stringify(checked);
+  const r = await apiPost('/api/settings', {settings: {ENABLED_TOOLS: val}});
+  r.ok ? toast('Tool toggles saved') : toast(await errText(r), 'err');
+};
+
+// ═════════ Logs ═════════
+let _logsPaused = false, _logsTimer = null;
+async function loadLogs(){
+  try{
+    const q = new URLSearchParams({limit:200});
+    if($('lg-level').value) q.set('level', $('lg-level').value);
+    if($('lg-source').value) q.set('source', $('lg-source').value);
+    const list = await api('/api/logs?' + q);
+    $('lg-list').innerHTML = !Array.isArray(list) || !list.length ? '<div class="empty">No logs</div>' :
+      list.map(l => `<div class="logline"><span class="ts">${esc((l.timestamp||'').slice(11,19))}</span>
+        <span class="badge ${esc(l.level)}">${esc(l.level)}</span> <span class="src">${esc(l.source)}</span> ${esc(l.message)}
+        ${l.detail ? `<span class="ts"> — ${esc(l.detail)}</span>` : ''}</div>`).join('');
+  }catch(e){}
+}
+function scheduleLogsRefresh(){
+  if(_logsTimer) clearInterval(_logsTimer);
+  _logsTimer = setInterval(() => { if(!_logsPaused && $('p-logs').classList.contains('active')) loadLogs(); }, 5000);
+}
+$('lg-pause').onclick = () => { _logsPaused = !_logsPaused; $('lg-pause').textContent = _logsPaused ? '▶ Resume' : '⏸ Pause'; };
+$('lg-clear').onclick = async () => { if(!confirm('Clear all logs?')) return; await apiDel('/api/logs'); loadLogs(); };
+$('lg-level').onchange = $('lg-source').onchange = loadLogs;
+
+// ═════════ Init ═════════
+function init(){
+  loadStats();
+  loadLiveConfig();
+  loadCalls();
+  loadAppointments();
+  loadLogs();
+  loadAgentProfiles();
+  setInterval(() => { if($('p-stats').classList.contains('active')) loadStats(); }, 10000);
+  scheduleLogsRefresh();
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
