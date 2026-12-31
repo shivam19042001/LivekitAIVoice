@@ -108,3 +108,10 @@ python make_call.py --to +91XXXXXXXXXX
 - `make_call.py`: Script to initiate outbound calls.
 - `create_trunk.py` / `setup_trunk.py`: Utilities for SIP trunk management.
 # LIvekitAIVoice
+
+---
+
+## 🧩 Extras
+- **Hedonfit module** (`hedonfit/`): receptionist, confirmation and reminder call flows with their own prompts and schema.
+- **Frontend** (`frontend/`): Next.js panel for calls and contacts.
+- See `docs/` for project and agent notes.
